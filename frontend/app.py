@@ -1,21 +1,13 @@
 import os
-import sys
 import requests
 import streamlit as st
-
-# 確保專案根目錄納入 sys.path 以讀取 src.i18n
-PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
-
-from src.i18n import t
 
 # --- 1. 頁面基本設定 ---
 st.set_page_config(
     page_title="LangGraph Adaptive RAG 系統",
     page_icon="🤖",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").strip().rstrip("/")
@@ -32,7 +24,7 @@ st.markdown("""
     }
 
     .block-container {
-        padding-top: 2.5rem;
+        padding-top: 3rem;
         padding-bottom: 2rem;
     }
 
@@ -183,18 +175,76 @@ st.markdown("""
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
 
-    /* 按鈕微調 */
-    .stButton>button {
+    /* 隱藏右上方原生 Deploy 部署按鈕 */
+    [data-testid="stAppDeployButton"], 
+    [data-testid="stDeploymentToolBar"],
+    .stAppDeployButton {
+        display: none !important;
+    }
+
+    /* 頂部固定列背景透明 */
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+    }
+
+    /* 按鈕微調與觸控點擴大 (WCAG 2.1) */
+    .stButton>button, .stPopover>button {
         border-radius: 8px;
         font-weight: 600;
+        min-height: 42px;
         transition: all 0.2s ease;
+    }
+
+    /* 手機與平板行動端響應式適配 (Mobile RWD Media Queries) */
+    @media (max-width: 768px) {
+        .block-container {
+            padding-top: 3.8rem !important; /* 保留頂部 Toolbar 空間，防止標題被遮蓋裁切 */
+            padding-bottom: 1.5rem !important;
+            padding-left: 0.8rem !important;
+            padding-right: 0.8rem !important;
+        }
+        .main-header {
+            font-size: 1.35rem !important;
+            line-height: 1.35 !important;
+            margin-bottom: 0.3rem !important;
+            word-break: break-word !important;
+        }
+        .sub-header {
+            font-size: 0.92rem !important;
+            margin-bottom: 0.8rem !important;
+            word-break: break-word !important;
+        }
+        .doc-status-bar {
+            font-size: 0.8rem !important;
+            padding: 8px 12px !important;
+            display: block !important;
+            word-break: break-word !important;
+            line-height: 1.5 !important;
+        }
+        /* 頁籤列表行動端滑動與防裁切 */
+        .stTabs [data-baseweb="tab-list"] {
+            gap: 4px !important;
+            padding: 4px !important;
+            overflow-x: auto !important;
+            white-space: nowrap !important;
+            -webkit-overflow-scrolling: touch !important;
+            max-width: 100% !important;
+        }
+        .stTabs [data-baseweb="tab"] {
+            height: 38px !important;
+            padding: 0px 12px !important;
+            font-size: 0.82rem !important;
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+        }
+        .user-card {
+            padding: 12px !important;
+        }
     }
 </style>
 """, unsafe_allow_html=True)
 
 # --- 2. Session State 初始化 ---
-if "lang" not in st.session_state:
-    st.session_state.lang = "zh"
 if "access_token" not in st.session_state:
     st.session_state.access_token = None
 if "username" not in st.session_state:
@@ -211,25 +261,6 @@ if "file_uploader_key" not in st.session_state:
     st.session_state.file_uploader_key = 0
 if "vector_index_status" not in st.session_state:
     st.session_state.vector_index_status = None
-
-lang = st.session_state.lang
-
-# --- 2.5 全局側邊欄 - 語言切換選單 (可在未登入與已登入狀態下隨時切換) ---
-with st.sidebar:
-    lang_index = 0 if lang == "zh" else 1
-    selected_lang_label = st.radio(
-        t("lang_selector_label", lang),
-        options=["繁體中文", "English"],
-        index=lang_index,
-        horizontal=True,
-        key="global_lang_selector"
-    )
-    new_lang = "zh" if selected_lang_label == "繁體中文" else "en"
-    if new_lang != st.session_state.lang:
-        st.session_state.lang = new_lang
-        st.rerun()
-
-    st.markdown("---")
 
 # --- 3. 工具函式 ---
 def get_auth_headers():
@@ -256,24 +287,24 @@ def refresh_user_profile():
 if not st.session_state.access_token:
     _, col_center, _ = st.columns([1, 1.8, 1])
     with col_center:
-        st.markdown(f'''
+        st.markdown('''
         <div style="text-align: center; margin-bottom: 1.5rem;">
-            <div class="main-header">{t("app_title", lang)}</div>
-            <div class="sub-header">{t("app_subtitle", lang)}</div>
+            <div class="main-header">🤖 企業級 LangGraph 自適應知識庫系統 (Alpha)</div>
+            <div class="sub-header">Enterprise Adaptive & Corrective RAG AI Workspace</div>
         </div>
         ''', unsafe_allow_html=True)
 
-        tab_login, tab_register = st.tabs([t("tab_login", lang), t("tab_register", lang)])
+        tab_login, tab_register = st.tabs(["🔐 帳號登入", "📝 註冊新帳號"])
 
         with tab_login:
             with st.form("login_form"):
-                username = st.text_input(t("username_label", lang))
-                password = st.text_input(t("password_label", lang), type="password")
-                submit = st.form_submit_button(t("login_btn", lang), type="primary", use_container_width=True)
+                username = st.text_input("帳號 (Username)")
+                password = st.text_input("密碼 (Password)", type="password")
+                submit = st.form_submit_button("登入系統", type="primary", use_container_width=True)
 
                 if submit:
                     if not username or not password:
-                        st.warning(t("fill_username_pw", lang))
+                        st.warning("請填寫帳號與密碼")
                     else:
                         try:
                             res = requests.post(
@@ -287,25 +318,25 @@ if not st.session_state.access_token:
                                 st.session_state.username = data.get("username")
                                 st.session_state.role = data.get("role")
                                 st.session_state.quota = data.get("quota")
-                                st.success(t("welcome_back", lang, username=st.session_state.username))
+                                st.success(f"歡迎回來，{st.session_state.username}！")
                                 st.rerun()
                             else:
-                                detail = res.json().get("detail", t("login_failed", lang))
+                                detail = res.json().get("detail", "登入失敗")
                                 st.error(f"❌ {detail}")
                         except Exception as e:
-                            st.error(t("connection_failed", lang, error=str(e)))
+                            st.error(f"連線失敗: {str(e)}")
 
         with tab_register:
-            st.caption(t("register_note", lang))
+            st.caption("💡 新註冊帳號預設需經管理員核准後方可登入使用。")
             with st.form("register_form"):
-                reg_user = st.text_input(t("new_username_label", lang))
-                reg_pass = st.text_input(t("set_password_label", lang), type="password")
-                reg_pass_confirm = st.text_input(t("confirm_password_label", lang), type="password")
-                if st.form_submit_button(t("register_btn", lang), type="secondary", use_container_width=True):
+                reg_user = st.text_input("新帳號名稱")
+                reg_pass = st.text_input("設定密碼", type="password")
+                reg_pass_confirm = st.text_input("確認密碼", type="password")
+                if st.form_submit_button("完成註冊", type="secondary", use_container_width=True):
                     if not reg_user or not reg_pass:
-                        st.warning(t("fill_all_fields", lang))
+                        st.warning("請完整填寫欄位")
                     elif reg_pass != reg_pass_confirm:
-                        st.error(t("pw_mismatch", lang))
+                        st.error("兩次輸入的密碼不一致")
                     else:
                         try:
                             res = requests.post(
@@ -314,19 +345,19 @@ if not st.session_state.access_token:
                                 timeout=5
                             )
                             if res.status_code == 200:
-                                msg = res.json().get("message", t("register_success_default", lang))
+                                msg = res.json().get("message", "註冊成功！帳號待審核中。")
                                 st.info(f"📝 {msg}")
                             else:
-                                detail = res.json().get("detail", t("register_failed", lang))
+                                detail = res.json().get("detail", "註冊失敗")
                                 st.error(detail)
                         except Exception as e:
-                            st.error(t("connection_failed", lang, error=str(e)))
+                            st.error(f"連線失敗: {str(e)}")
     st.stop()
 
 # --- 5. 主系統介面 (已登入狀態) ---
 refresh_user_profile()
 
-# 簡潔側邊欄 (Sidebar Profile & Settings)
+# 簡潔側邊欄 (Sidebar)
 with st.sidebar:
     role_badge = f'<span class="badge-admin">ADMIN</span>' if st.session_state.role == 'admin' else f'<span class="badge-user">USER</span>'
     st.markdown(f"### 👤 {st.session_state.username} {role_badge}", unsafe_allow_html=True)
@@ -334,11 +365,11 @@ with st.sidebar:
     # 顯示配額資訊
     quota = st.session_state.quota or {}
     if quota.get("is_unlimited"):
-        st.markdown(f"""
+        st.markdown("""
         <div class="quota-card">
-            <div class="quota-title">{t("daily_quota_title", lang)}</div>
-            <div class="quota-number">{t("unlimited_quota", lang)}</div>
-            <small style="color: #94A3B8;">{t("admin_vip_note", lang)}</small>
+            <div class="quota-title">每日提問額度</div>
+            <div class="quota-number">♾️ 無限制</div>
+            <small style="color: #94A3B8;">尊榮管理員全功能權限</small>
         </div>
         """, unsafe_allow_html=True)
     else:
@@ -348,84 +379,84 @@ with st.sidebar:
         pct = min(1.0, max(0.0, used / lim if lim > 0 else 0))
         st.markdown(f"""
         <div class="quota-card">
-            <div class="quota-title">{t("daily_quota_rem_title", lang)}</div>
-            <div class="quota-number">{rem} <span style="font-size: 1rem; color: #94A3B8;">/ {lim} {t("times_unit", lang)}</span></div>
+            <div class="quota-title">今日剩餘提問次數</div>
+            <div class="quota-number">{rem} <span style="font-size: 1rem; color: #94A3B8;">/ {lim} 次</span></div>
         </div>
         """, unsafe_allow_html=True)
         st.progress(pct)
 
-    if st.button(t("logout_btn", lang), use_container_width=True):
+    if st.button("🚪 登出系統", use_container_width=True):
         st.session_state.access_token = None
         st.session_state.username = None
         st.session_state.messages = []
         st.rerun()
 
     st.markdown("---")
-    st.subheader(t("sys_model_settings", lang))
+    st.subheader("⚙️ 系統模型與檢視設定")
     
     default_provider_env = os.getenv("LLM_PROVIDER", "ollama").lower()
     default_index = 0 if default_provider_env == "ollama" else 1
     provider_choice = st.radio(
-        t("llm_provider_label", lang),
+        "LLM 模型提供者",
         options=["Ollama", "Google Gemini"],
         index=default_index,
-        help=t("llm_provider_help", lang)
+        help="支援 Cloud API 或 Local / 遠端服務"
     )
     provider_key = "ollama" if provider_choice == "Ollama" else "google"
 
-    retrieval_k = st.slider(t("top_k_label", lang), min_value=1, max_value=10, value=3)
-    enable_web_search = st.checkbox(t("web_search_label", lang), value=False)
-    show_trace = st.checkbox(t("show_trace_label", lang), value=True)
+    retrieval_k = st.slider("向量檢索數量 (Top-K)", min_value=1, max_value=10, value=3)
+    enable_web_search = st.checkbox("啟用網路搜尋 (DuckDuckGo Search)", value=False)
+    show_trace = st.checkbox("顯示 LangGraph 節點 Trace", value=True)
 
 # --- 6. 頂部頁面導覽頁籤 (Top Page Navigation Tabs) ---
 if st.session_state.role == "admin":
-    tab_chat, tab_account, tab_admin = st.tabs([t("tab_chat", lang), t("tab_account", lang), t("tab_admin", lang)])
+    tab_chat, tab_account, tab_admin = st.tabs(["💬 RAG 智能問答", "🔑 個人帳號設定", "👥 統一用戶管理 (Admin)"])
 else:
-    tab_chat, tab_account = st.tabs([t("tab_chat", lang), t("tab_account", lang)])
+    tab_chat, tab_account = st.tabs(["💬 RAG 智能問答", "🔑 個人帳號設定"])
     tab_admin = None
 
 # --- TAB 1: 💬 RAG 智能問答 ---
 with tab_chat:
-    st.markdown(f'<div class="main-header">{t("app_title", lang)}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="sub-header">{t("app_subtitle", lang)}</div>', unsafe_allow_html=True)
+    st.markdown('<div class="main-header">🤖 企業級 LangGraph 自適應知識庫 (Alpha)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header">Enterprise Adaptive & Corrective RAG AI Workspace</div>', unsafe_allow_html=True)
     
     if st.session_state.uploaded_file_paths:
         file_names = [os.path.basename(p) for p in st.session_state.uploaded_file_paths]
         file_info_text = ", ".join(file_names)
     else:
-        file_info_text = t("no_doc_selected", lang)
+        file_info_text = "尚無選擇文件（請於下方上傳 PDF/TXT 檔案）"
 
     active_model_name = os.getenv("OLLAMA_MODEL", "gpt-oss:120b") if provider_key == "ollama" else os.getenv("GOOGLE_MODEL", "gemini-3.6-flash")
-    st.markdown(f'<div class="doc-status-bar">{t("current_doc", lang)}<b>{file_info_text}</b> | {t("provider_label", lang)}<b>{provider_choice}</b> | {t("model_label", lang)}<b><code>{active_model_name}</code></b></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="doc-status-bar">當前文件：<b>{file_info_text}</b> | 提供者：<b>{provider_choice}</b> | 模型：<b><code>{active_model_name}</code></b></div>', unsafe_allow_html=True)
 
     if st.session_state.vector_index_status:
         st.success(st.session_state.vector_index_status)
 
     # 文件上傳與向量庫區塊 (直接在智能問答頁面展示)
-    st.markdown(f"##### {t('upload_section_title', lang)}")
+    st.markdown("##### 📂 上傳與切換自訂知識庫文件 (PDF / TXT / MD)")
     c_up1, c_up2 = st.columns([3, 1])
     with c_up1:
         uploaded_files = st.file_uploader(
-            t("upload_file_label", lang),
+            "選擇 PDF / TXT / MD 檔案",
             type=["pdf", "txt", "md"],
             accept_multiple_files=True,
             label_visibility="collapsed",
             key=f"uploader_{st.session_state.file_uploader_key}"
         )
     with c_up2:
-        btn_build = st.button(t("build_vector_btn", lang), use_container_width=True)
+        btn_build = st.button("🚀 建立向量索引", use_container_width=True)
         if st.session_state.uploaded_file_paths or st.session_state.messages:
-            if st.button(t("clear_workspace_btn", lang), use_container_width=True):
+            if st.button("🗑️ 清空文件與討論串", use_container_width=True):
                 st.session_state.uploaded_file_paths = []
                 st.session_state.messages = []
                 st.session_state.vector_index_status = None
                 st.session_state.file_uploader_key += 1
-                st.toast(t("clear_workspace_toast", lang), icon="🧹")
+                st.toast("已清空所有上傳文件與對話紀錄", icon="🧹")
                 st.rerun()
 
     if btn_build:
         if uploaded_files:
-            with st.spinner(t("building_index_spinner", lang)):
+            with st.spinner("上傳檔案至後端伺服器並建置向量庫索引..."):
                 try:
                     files_payload = [("files", (f.name, f.getvalue(), f.type)) for f in uploaded_files]
                     res = requests.post(
@@ -438,38 +469,38 @@ with tab_chat:
                         data = res.json()
                         st.session_state.uploaded_file_paths = data.get("file_paths", [])
                         names_str = ", ".join([f.name for f in uploaded_files])
-                        st.session_state.vector_index_status = t("index_success_msg", lang, names=names_str)
-                        st.toast(t("index_success_toast", lang), icon="✅")
+                        st.session_state.vector_index_status = f"✅ 向量索引建置成功！當前已載入知識庫：{names_str}"
+                        st.toast("🎉 向量索引建置成功！", icon="✅")
                         st.rerun()
                     else:
-                        st.error(res.json().get("detail", t("upload_failed", lang)))
+                        st.error(res.json().get("detail", "上傳失敗"))
                 except Exception as e:
-                    st.error(t("upload_error", lang, error=str(e)))
+                    st.error(f"上傳發生錯誤: {str(e)}")
         else:
-            st.info(t("select_file_first", lang))
+            st.info("請先選擇要上傳的檔案")
 
     # 渲染歷史訊息
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
             if message.get("web_search_used"):
-                st.info(t("web_search_notice", lang))
+                st.info("🌐 **提示：本回覆已包含來自網路搜尋 (DuckDuckGo Search) 的即時資料**")
             if "trace" in message and show_trace and message["trace"]:
-                with st.expander(t("view_trace", lang)):
-                    for t_log in message["trace"]:
-                        st.text(t_log)
+                with st.expander("檢視 LangGraph 執行軌跡 (Trace)"):
+                    for t in message["trace"]:
+                        st.text(t)
             if "docs" in message and message["docs"]:
-                with st.expander(t("view_sources", lang)):
+                with st.expander("檢視參考資料來源"):
                     for idx, doc in enumerate(message["docs"], 1):
-                        src = doc.get("metadata", {}).get("source", t("unknown_source", lang))
-                        st.markdown(f"**[{idx}] {t('source_label', lang)} `{src}`**")
+                        src = doc.get("metadata", {}).get("source", "未知來源")
+                        st.markdown(f"**[{idx}] 來源: `{src}`**")
                         st.caption(doc.get("page_content", "")[:300] + "...")
 
     # 使用者輸入
-    if prompt := st.chat_input(t("chat_placeholder", lang)):
+    if prompt := st.chat_input("請輸入您的問題..."):
         quota = st.session_state.quota or {}
         if not quota.get("is_unlimited") and quota.get("remaining", 0) <= 0:
-            st.error(t("quota_exceeded", lang))
+            st.error("❌ 您已達到今日免費提問額度上限 (20 次)，請明日再試或聯絡管理員。")
         else:
             st.session_state.messages.append({"role": "user", "content": prompt})
             with st.chat_message("user"):
@@ -477,10 +508,10 @@ with tab_chat:
 
             with st.chat_message("assistant"):
                 message_placeholder = st.empty()
-                status_box = st.status(t("calling_backend_status", lang), expanded=True)
+                status_box = st.status("呼叫獨立後端 REST API 執行 LangGraph 工作流...", expanded=True)
                 
                 try:
-                    status_box.write(t("sending_request_status", lang))
+                    status_box.write("▶ 傳送請求至後端伺服器 (包含認證 Bearer Token)...")
                     payload = {
                         "question": prompt,
                         "provider": provider_key,
@@ -498,7 +529,7 @@ with tab_chat:
                     
                     if res.status_code == 200:
                         data = res.json()
-                        answer = data.get("answer", "")
+                        answer = data.get("answer", "無解答")
                         trace_logs = data.get("trace", [])
                         docs = data.get("documents", [])
                         new_quota = data.get("quota")
@@ -508,20 +539,20 @@ with tab_chat:
 
                         for log_line in trace_logs:
                             status_box.write(log_line)
-                        status_box.update(label=t("workflow_complete_status", lang), state="complete", expanded=False)
+                        status_box.update(label="後端 LangGraph 工作流執行完成", state="complete", expanded=False)
 
                         message_placeholder.markdown(answer)
 
                         # 判斷是否使用網路搜尋
-                        has_web_search = enable_web_search or any("web_search" in str(t_item).lower() for t_item in trace_logs)
+                        has_web_search = enable_web_search or any("web_search" in str(t).lower() for t in trace_logs)
                         if has_web_search:
-                            st.info(t("web_search_notice", lang))
+                            st.info("🌐 **提示：本回覆已包含來自網路搜尋 (DuckDuckGo Search) 的即時資料**")
 
                         if docs:
-                            with st.expander(t("view_sources", lang)):
+                            with st.expander("檢視參考資料來源"):
                                 for idx, doc in enumerate(docs, 1):
-                                    src = doc.get("metadata", {}).get("source", t("unknown_source", lang))
-                                    st.markdown(f"**[{idx}] {t('source_label', lang)} `{src}`**")
+                                    src = doc.get("metadata", {}).get("source", "未知來源")
+                                    st.markdown(f"**[{idx}] 來源: `{src}`**")
                                     st.caption(doc.get("page_content", "")[:300] + "...")
 
                         st.session_state.messages.append({
@@ -532,40 +563,40 @@ with tab_chat:
                             "web_search_used": has_web_search
                         })
                     else:
-                        detail = res.json().get("detail", t("backend_error_status", lang))
-                        status_box.update(label=t("backend_error_status", lang), state="error", expanded=True)
-                        st.error(t("backend_error_msg", lang, code=res.status_code, detail=detail))
+                        detail = res.json().get("detail", "執行失敗")
+                        status_box.update(label="後端執行發生錯誤", state="error", expanded=True)
+                        st.error(f"發生錯誤 ({res.status_code}): {detail}")
                 except Exception as e:
-                    status_box.update(label=t("connection_failed_status", lang), state="error", expanded=True)
-                    st.error(t("connection_failed_msg", lang, error=str(e)))
+                    status_box.update(label="連線失敗", state="error", expanded=True)
+                    st.error(f"連線後端 REST API 失敗: {str(e)}")
 
 # --- TAB 2: 🔑 個人帳號設定 ---
 with tab_account:
-    st.markdown(f'<div class="main-header">{t("account_title", lang)}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="sub-header">{t("account_subtitle", lang)}</div>', unsafe_allow_html=True)
+    st.markdown('<div class="main-header">🔑 個人帳號與安全設定</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header">Personal Account Profile & Security Management</div>', unsafe_allow_html=True)
 
-    st.subheader(t("account_info_section", lang))
+    st.subheader("👤 個人帳號基本資料")
     c1, c2, c3 = st.columns(3)
-    c1.metric(t("current_username", lang), st.session_state.username)
-    c2.metric(t("role_permission", lang), t("role_admin", lang) if st.session_state.role == "admin" else t("role_user", lang))
-    q_rem = t("unlimited_quota", lang) if (st.session_state.quota or {}).get("is_unlimited") else f"{(st.session_state.quota or {}).get('remaining', 0)} {t('times_unit', lang)}"
-    c3.metric(t("daily_quota_rem_title", lang), q_rem)
+    c1.metric("當前帳號", st.session_state.username)
+    c2.metric("角色權限", "管理員 (Admin)" if st.session_state.role == "admin" else "一般使用者 (User)")
+    q_rem = "♾️ 無限制" if (st.session_state.quota or {}).get("is_unlimited") else f"{(st.session_state.quota or {}).get('remaining', 0)} 次"
+    c3.metric("今日剩餘提問次數", q_rem)
 
     st.markdown("---")
-    st.subheader(t("change_pw_section", lang))
+    st.subheader("🔑 變更個人密碼")
     with st.form("personal_change_pw_form"):
-        old_p = st.text_input(t("old_password", lang), type="password")
-        new_p = st.text_input(t("new_password", lang), type="password")
-        confirm_p = st.text_input(t("confirm_new_password", lang), type="password")
-        btn_pw = st.form_submit_button(t("submit_change_pw", lang), type="primary")
+        old_p = st.text_input("輸入舊密碼", type="password")
+        new_p = st.text_input("輸入新密碼 (至少 4 個字元)", type="password")
+        confirm_p = st.text_input("再次確認新密碼", type="password")
+        btn_pw = st.form_submit_button("確認更新密碼", type="primary")
 
         if btn_pw:
             if not old_p or not new_p:
-                st.warning(t("fill_pw_fields", lang))
+                st.warning("請填寫完整密碼欄位")
             elif new_p != confirm_p:
-                st.error(t("pw_mismatch", lang))
+                st.error("新密碼與確認密碼不一致")
             elif len(new_p) < 4:
-                st.error(t("pw_len_error", lang))
+                st.error("新密碼長度至少需 4 個字元")
             else:
                 try:
                     res_pw = requests.post(
@@ -575,17 +606,17 @@ with tab_account:
                         timeout=5
                     )
                     if res_pw.status_code == 200:
-                        st.success(t("pw_changed_success", lang))
+                        st.success("🎉 密碼已成功變更！請記住您的新密碼。")
                     else:
-                        st.error(res_pw.json().get("detail", t("pw_change_failed", lang)))
+                        st.error(res_pw.json().get("detail", "變更密碼失敗"))
                 except Exception as e:
-                    st.error(t("connection_failed", lang, error=str(e)))
+                    st.error(f"連線失敗: {str(e)}")
 
 # --- TAB 3: 👥 統一用戶管理 (Admin Only) ---
 if tab_admin and st.session_state.role == "admin":
     with tab_admin:
-        st.markdown(f'<div class="main-header">{t("admin_title", lang)}</div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="sub-header">{t("admin_subtitle", lang)}</div>', unsafe_allow_html=True)
+        st.markdown('<div class="main-header">👥 統一使用者管理面板</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header">Unified User Access Control & Admin Governance Panel</div>', unsafe_allow_html=True)
 
         try:
             res_all = requests.get(f"{BACKEND_URL}/api/users/all", headers=get_auth_headers(), timeout=5)
@@ -598,14 +629,14 @@ if tab_admin and st.session_state.role == "admin":
                 approved_cnt = sum(1 for u in all_users if u.get("status") == "approved")
 
                 m1, m2, m3 = st.columns(3)
-                m1.metric(t("metric_total_users", lang), f"{total_cnt} {t('persons_unit', lang)}")
-                m2.metric(t("metric_approved_users", lang), f"{approved_cnt} {t('persons_unit', lang)}")
-                m3.metric(t("metric_pending_users", lang), f"{pending_cnt} {t('persons_unit', lang)}", delta_color="inverse")
+                m1.metric("總使用者數量", f"{total_cnt} 人")
+                m2.metric("已核准帳號", f"{approved_cnt} 人")
+                m3.metric("⏳ 待審核帳號", f"{pending_cnt} 人", delta_color="inverse")
 
                 st.markdown("---")
 
                 if not all_users:
-                    st.info(t("no_users_found", lang))
+                    st.info("目前資料庫中無任何使用者資料。")
                 else:
                     for u in all_users:
                         u_name = u["username"]
@@ -615,89 +646,88 @@ if tab_admin and st.session_state.role == "admin":
 
                         # Status badge styling
                         if u_status == "approved":
-                            status_html = f'<span class="badge-approved">{t("badge_approved", lang)}</span>'
+                            status_html = '<span class="badge-approved">✅ 已核准</span>'
                         elif u_status == "pending":
-                            status_html = f'<span class="badge-pending">{t("badge_pending", lang)}</span>'
+                            status_html = '<span class="badge-pending">⏳ 待審核</span>'
                         else:
-                            status_html = f'<span class="badge-rejected">{t("badge_rejected", lang)}</span>'
+                            status_html = '<span class="badge-rejected">❌ 已拒絕</span>'
 
-                        role_html = f'<span class="badge-admin">{t("badge_admin_role", lang)}</span>' if u_role == "admin" else f'<span class="badge-user">{t("badge_user_role", lang)}</span>'
+                        role_html = '<span class="badge-admin">👑 管理員</span>' if u_role == "admin" else '<span class="badge-user">👤 一般用戶</span>'
 
                         with st.container():
                             st.markdown(f"""
                             <div class="user-card">
-                                <div><b>{t('card_username', lang)}</b>: <code>{u_name}</code> | <b>{t('card_role', lang)}</b>: {role_html} | <b>{t('card_status', lang)}</b>: {status_html} | <small style="color:#64748B;">{t('card_reg_time', lang)}: {u_time}</small></div>
+                                <div><b>帳號</b>: <code>{u_name}</code> | <b>權限</b>: {role_html} | <b>狀態</b>: {status_html} | <small style="color:#64748B;">註冊時間: {u_time}</small></div>
                             </div>
                             """, unsafe_allow_html=True)
 
-                            # 操作按鈕列
-                            btn_col1, btn_col2, btn_col3, btn_col4 = st.columns([1, 1, 1, 1.2])
+                            # 操作按鈕列 (改為 2 欄彈性佈局與 Popover 安全防護)
+                            btn_col1, btn_col2 = st.columns(2)
 
-                            # 1. 審核狀態操作
+                            # 1. 審核狀態與角色權限
                             with btn_col1:
                                 if u_status != "approved":
-                                    if st.button(t("btn_approve", lang), key=f"app_btn_{u_name}", use_container_width=True):
+                                    if st.button("✅ 核准帳號", key=f"app_btn_{u_name}", use_container_width=True):
                                         r = requests.post(f"{BACKEND_URL}/api/admin/users/review", headers=get_auth_headers(), json={"username": u_name, "action": "approve"})
                                         if r.status_code == 200:
-                                            st.success(t("user_approved_msg", lang, username=u_name))
+                                            st.success(f"已核准 {u_name}")
                                             st.rerun()
                                         else:
-                                            st.error(r.json().get("detail", t("action_failed", lang)))
+                                            st.error(r.json().get("detail", "操作失敗"))
                                 else:
-                                    if st.button(t("btn_reject", lang), key=f"rej_btn_{u_name}", use_container_width=True):
+                                    if st.button("❌ 拒絕帳號", key=f"rej_btn_{u_name}", use_container_width=True):
                                         r = requests.post(f"{BACKEND_URL}/api/admin/users/review", headers=get_auth_headers(), json={"username": u_name, "action": "reject"})
                                         if r.status_code == 200:
-                                            st.warning(t("user_rejected_msg", lang, username=u_name))
+                                            st.warning(f"已拒絕 {u_name}")
                                             st.rerun()
                                         else:
-                                            st.error(r.json().get("detail", t("action_failed", lang)))
+                                            st.error(r.json().get("detail", "操作失敗"))
 
-                            # 2. 角色權限操作
-                            with btn_col2:
                                 if u_role == "user":
-                                    if st.button(t("btn_promote_admin", lang), key=f"role_up_{u_name}", use_container_width=True):
+                                    if st.button("👑 升為管理員", key=f"role_up_{u_name}", use_container_width=True):
                                         r = requests.post(f"{BACKEND_URL}/api/admin/users/role", headers=get_auth_headers(), json={"username": u_name, "role": "admin"})
                                         if r.status_code == 200:
-                                            st.success(t("user_promoted_msg", lang, username=u_name))
+                                            st.success(f"已將 {u_name} 設為管理員")
                                             st.rerun()
                                         else:
-                                            st.error(r.json().get("detail", t("action_failed", lang)))
+                                            st.error(r.json().get("detail", "操作失敗"))
                                 else:
                                     if u_name != "admin": # 保護主管理員
-                                        if st.button(t("btn_demote_user", lang), key=f"role_down_{u_name}", use_container_width=True):
+                                        if st.button("👤 降為一般用戶", key=f"role_down_{u_name}", use_container_width=True):
                                             r = requests.post(f"{BACKEND_URL}/api/admin/users/role", headers=get_auth_headers(), json={"username": u_name, "role": "user"})
                                             if r.status_code == 200:
-                                                st.info(t("user_demoted_msg", lang, username=u_name))
+                                                st.info(f"已將 {u_name} 降為一般用戶")
                                                 st.rerun()
                                             else:
-                                                st.error(r.json().get("detail", t("action_failed", lang)))
+                                                st.error(r.json().get("detail", "操作失敗"))
 
-                            # 3. 重置密碼操作 (Expander)
-                            with btn_col3:
-                                with st.popover(t("popover_reset_pw", lang)):
-                                    st.write(t("reset_pw_for", lang, username=u_name))
-                                    admin_new_pw = st.text_input(t("new_password", lang), type="password", key=f"new_pw_input_{u_name}")
-                                    if st.button(t("submit_reset", lang), key=f"submit_reset_{u_name}"):
+                            # 2. 重置密碼與刪除帳號（二階段 Popover 確認）
+                            with btn_col2:
+                                with st.popover("🔑 重置密碼", use_container_width=True):
+                                    st.write(f"重置 `{u_name}` 的密碼：")
+                                    admin_new_pw = st.text_input("輸入新密碼", type="password", key=f"new_pw_input_{u_name}")
+                                    if st.button("送出重置", key=f"submit_reset_{u_name}", use_container_width=True):
                                         if not admin_new_pw or len(admin_new_pw) < 4:
-                                            st.error(t("pw_len_error", lang))
+                                            st.error("密碼長度至少 4 個字元")
                                         else:
                                             r = requests.post(f"{BACKEND_URL}/api/admin/users/reset-password", headers=get_auth_headers(), json={"username": u_name, "new_password": admin_new_pw})
                                             if r.status_code == 200:
-                                                st.success(t("user_pw_reset_success", lang, username=u_name))
+                                                st.success(f"已重置 {u_name} 的密碼！")
                                             else:
-                                                st.error(r.json().get("detail", t("reset_failed", lang)))
+                                                st.error(r.json().get("detail", "重置失敗"))
 
-                            # 4. 刪除帳號操作
-                            with btn_col4:
-                                if st.button(t("btn_delete_user", lang), key=f"del_btn_{u_name}", use_container_width=True):
-                                    r = requests.delete(f"{BACKEND_URL}/api/admin/users/{u_name}", headers=get_auth_headers())
-                                    if r.status_code == 200:
-                                        st.success(t("user_deleted_msg", lang, username=u_name))
-                                        st.rerun()
-                                    else:
-                                        st.error(r.json().get("detail", t("delete_failed", lang)))
+                                with st.popover("🗑️ 刪除帳號", use_container_width=True):
+                                    st.markdown(f"⚠️ **確認刪除帳號 `{u_name}`？**")
+                                    st.caption("此操作無法復原，該帳號所有設定與紀錄將被永久清除。")
+                                    if st.button("🚨 確認永久刪除", key=f"confirm_del_btn_{u_name}", type="primary", use_container_width=True):
+                                        r = requests.delete(f"{BACKEND_URL}/api/admin/users/{u_name}", headers=get_auth_headers())
+                                        if r.status_code == 200:
+                                            st.success(f"已刪除 {u_name}")
+                                            st.rerun()
+                                        else:
+                                            st.error(r.json().get("detail", "刪除失敗"))
                         st.markdown("<hr style='margin: 8px 0; border-top: 1px dashed #CBD5E1;'>", unsafe_allow_html=True)
             else:
-                st.error(t("cannot_load_users", lang))
+                st.error("無法取得使用者清單資料")
         except Exception as e:
-            st.error(t("load_users_error", lang, error=str(e)))
+            st.error(f"載入使用者清單發生錯誤: {str(e)}")

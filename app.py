@@ -22,7 +22,7 @@ def L(key: str, **kwargs) -> str:
 st.set_page_config(
     page_title="LangGraph Adaptive RAG System",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
 # 3. 自訂 CSS 美化
@@ -41,8 +41,40 @@ st.markdown("""
         font-size: 1.05rem;
         margin-bottom: 1.5rem;
     }
+    /* 隱藏右上方原生 Deploy 部署按鈕 */
+    [data-testid="stAppDeployButton"], 
+    [data-testid="stDeploymentToolBar"],
+    .stAppDeployButton {
+        display: none !important;
+    }
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+    }
     .stChatMessage {
         border-radius: 12px;
+    }
+    .stButton>button {
+        border-radius: 8px;
+        font-weight: 600;
+        min-height: 42px;
+    }
+    @media (max-width: 768px) {
+        .block-container {
+            padding-top: 3.8rem !important; /* 保留頂部 Toolbar 空間，防止標題被遮蓋裁切 */
+            padding-bottom: 1.5rem !important;
+            padding-left: 0.8rem !important;
+            padding-right: 0.8rem !important;
+        }
+        .main-header {
+            font-size: 1.35rem !important;
+            line-height: 1.35 !important;
+            margin-bottom: 0.3rem !important;
+            word-break: break-word !important;
+        }
+        .sub-header {
+            font-size: 0.92rem !important;
+            word-break: break-word !important;
+        }
     }
 </style>
 """, unsafe_allow_html=True)
