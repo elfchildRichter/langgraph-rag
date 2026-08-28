@@ -226,3 +226,7 @@ data/
 
 # ChromaDB
 .chroma_db/
+
+# Notes & TODO
+Notes.md
+TODO.md
