@@ -3,18 +3,29 @@ import tempfile
 import streamlit as st
 
 from src import config
+from src.i18n import t
 from src.vectorstore import get_retriever, load_documents, split_documents, build_vectorstore
 from src.providers import get_llm_and_embeddings
 from src.graph import build_rag_graph, run_rag_workflow
 
-# 1. 頁面基本設定
+# 1. Session State Initialization
+if "lang" not in st.session_state:
+    st.session_state.lang = "zh"
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+def L(key: str, **kwargs) -> str:
+    """Helper shortcut for current language localization."""
+    return t(key, lang=st.session_state.lang, **kwargs)
+
+# 2. 頁面基本設定
 st.set_page_config(
-    page_title="LangGraph Adaptive RAG 智能問答系統",
+    page_title="LangGraph Adaptive RAG System",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# 2. 自訂 CSS 美化
+# 3. 自訂 CSS 美化
 st.markdown("""
 <style>
     .main-header {
@@ -36,41 +47,60 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# 3. Sidebar 設定
+# 4. Sidebar 設定
 with st.sidebar:
-    st.title("系統控制面板")
+    st.title(L("sys_control_panel"))
+    
+    lang_choice = st.selectbox(
+        L("lang_selector_label"),
+        options=["繁體中文", "English"],
+        index=0 if st.session_state.lang == "zh" else 1,
+        key="root_lang_selector"
+    )
+    new_lang = "en" if lang_choice == "English" else "zh"
+    if new_lang != st.session_state.lang:
+        st.session_state.lang = new_lang
+        st.rerun()
+
+    st.markdown("---")
     
     provider_choice = st.radio(
-        "選擇 LLM 模型提供者",
+        L("llm_provider_label"),
         options=["Ollama", "Google Gemini"],
         index=0 if config.DEFAULT_PROVIDER == "ollama" else 1,
-        help="支援 Google API 或 Ollama 本地 / 遠端服務"
+        help=L("llm_provider_help")
     )
     provider_key = "ollama" if provider_choice == "Ollama" else "google"
 
     st.markdown("---")
-    st.subheader("文件上傳與索引")
+    st.subheader(L("upload_section_title"))
     
-    uploaded_files = st.file_uploader("上傳自訂 PDF / TXT 檔案 (支援多選)", type=["pdf", "txt", "md"], accept_multiple_files=True)
+    uploaded_files = st.file_uploader(L("upload_file_label"), type=["pdf", "txt", "md"], accept_multiple_files=True)
     
-    retrieval_k = st.slider("向量檢索數量 (Top-K)", min_value=1, max_value=10, value=3)
-    enable_web_search = st.checkbox("啟用即時網路搜尋 (Web Search)", value=True, help="當本地文件未提及或相關度不足時，是否使用 DuckDuckGo 進行網路搜尋補強")
-    show_trace = st.checkbox("顯示 LangGraph 節點執行軌跡 (Trace Log)", value=True)
+    retrieval_k = st.slider(L("top_k_label"), min_value=1, max_value=10, value=3)
+    enable_web_search = st.checkbox(L("web_search_label"), value=True, help=L("web_search_help"))
+    show_trace = st.checkbox(L("show_trace_label"), value=True)
 
     st.markdown("---")
-    st.markdown("### 關於 LangGraph RAG")
-    st.info("""
-    **自適應與自我糾錯 RAG 流程 (CRAG)**：
-    1. **Question Router**: 自動判斷問題分類
-    2. **Retriever**: Chroma 向量檢索
-    3. **Grade Documents**: 評估文件相關度
-    4. **Web Search**: 無相關文件時自動備援搜尋 (可開關)
-    5. **Generate**: 生成最終準確解答
-    """)
-
-# 4. 初始化 Session State 與向量庫/圖
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+    st.markdown("### About LangGraph RAG" if st.session_state.lang == "en" else "### 關於 LangGraph RAG")
+    if st.session_state.lang == "en":
+        st.info("""
+        **Adaptive & Corrective RAG Workflow (CRAG)**:
+        1. **Question Router**: Classifies intent (VectorStore / WebSearch / Direct LLM)
+        2. **Retriever**: Chroma Vector Database Retrieval
+        3. **Grade Documents**: Evaluates document relevance
+        4. **Web Search**: Fallback search if relevance is low
+        5. **Generate**: Synthesizes accurate response
+        """)
+    else:
+        st.info("""
+        **自適應與自我糾錯 RAG 流程 (CRAG)**：
+        1. **Question Router**: 自動判斷問題分類
+        2. **Retriever**: Chroma 向量檢索
+        3. **Grade Documents**: 評估文件相關度
+        4. **Web Search**: 無相關文件時自動備援搜尋 (可開關)
+        5. **Generate**: 生成最終準確解答
+        """)
 
 @st.cache_resource(show_spinner=False)
 def initialize_rag_system(file_paths: tuple, provider: str, k: int, enable_web_search: bool = True):
@@ -91,19 +121,20 @@ if uploaded_files:
 
 display_filenames = ", ".join([os.path.basename(p) for p in active_file_paths])
 active_model_name = config.GOOGLE_MODEL if provider_key == "google" else config.OLLAMA_MODEL
-web_status_text = "網路搜尋：開啟" if enable_web_search else "網路搜尋：關閉"
+web_status_text = L("web_search_status_on") if enable_web_search else L("web_search_status_off")
 
 # 5. 主畫面標頭
-st.markdown('<div class="main-header">LangGraph Adaptive & Corrective RAG</div>', unsafe_allow_html=True)
-st.markdown(f'<div class="sub-header">當前載入文件 ({len(active_file_paths)} 份)：<code>{display_filenames}</code> | 模型：<b>{provider_choice} | {active_model_name}</b> | <b>{web_status_text}</b></div>', unsafe_allow_html=True)
+st.markdown(f'<div class="main-header">{L("app_title")}</div>', unsafe_allow_html=True)
+doc_str = f"Active Docs ({len(active_file_paths)}):" if st.session_state.lang == "en" else f"當前載入文件 ({len(active_file_paths)} 份)："
+st.markdown(f'<div class="sub-header">{doc_str} <code>{display_filenames}</code> | {L("model_label")} <b>{provider_choice} | {active_model_name}</b> | <b>{web_status_text}</b></div>', unsafe_allow_html=True)
 
 # 載入 LangGraph App
 try:
-    with st.spinner("正在建立向量資料庫與 LangGraph 工作流圖..."):
+    with st.spinner(L("building_index_spinner")):
         app = initialize_rag_system(tuple(active_file_paths), provider_key, retrieval_k, enable_web_search)
-    st.success("RAG 系統準備就緒")
+    st.success(L("rag_ready"))
 except Exception as e:
-    st.error(f"系統初始化失敗: {str(e)}")
+    st.error(L("system_init_failed", error=str(e)))
     st.stop()
 
 # 6. 渲染聊天歷史紀錄
@@ -111,45 +142,45 @@ for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
         if "trace" in message and show_trace and message["trace"]:
-            with st.expander("檢視 LangGraph 執行軌跡 (Trace)"):
-                for t in message["trace"]:
-                    st.text(t)
+            with st.expander(L("view_trace")):
+                for t_log in message["trace"]:
+                    st.text(t_log)
         if "docs" in message and message["docs"]:
-            with st.expander("檢視參考資料來源"):
+            with st.expander(L("view_sources")):
                 for idx, doc in enumerate(message["docs"], 1):
-                    src = doc.metadata.get("source", "未知來源")
-                    st.markdown(f"**[{idx}] 來源: `{src}`**")
+                    src = doc.metadata.get("source", L("unknown_source"))
+                    st.markdown(f"**[{idx}] {L('source_label')} `{src}`**")
                     st.caption(doc.page_content[:300] + "...")
 
 # 7. 使用者輸入區塊
-if prompt := st.chat_input("請輸入您關於 PDF 或檔案的問題..."):
+if prompt := st.chat_input(L("chat_placeholder")):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
         message_placeholder = st.empty()
-        status_box = st.status("LangGraph 工作流執行中...", expanded=True)
+        status_box = st.status(L("calling_backend_status"), expanded=True)
         
         try:
-            status_box.write("▶ 開始分析問題並執行工作流...")
+            status_box.write(L("sending_request_status"))
             result = run_rag_workflow(app, prompt)
             
             trace_logs = result.get("trace", [])
             for log_line in trace_logs:
                 status_box.write(log_line)
-            status_box.update(label="LangGraph 工作流執行完成", state="complete", expanded=False)
+            status_box.update(label=L("workflow_complete_status"), state="complete", expanded=False)
 
-            answer = result.get("generation", "無生成結果")
+            answer = result.get("generation", "")
             docs = result.get("documents", [])
 
             message_placeholder.markdown(answer)
 
             if docs:
-                with st.expander("檢視參考資料來源"):
+                with st.expander(L("view_sources")):
                     for idx, doc in enumerate(docs, 1):
-                        src = doc.metadata.get("source", "未知來源")
-                        st.markdown(f"**[{idx}] 來源: `{src}`**")
+                        src = doc.metadata.get("source", L("unknown_source"))
+                        st.markdown(f"**[{idx}] {L('source_label')} `{src}`**")
                         st.caption(doc.page_content[:300] + "...")
 
             st.session_state.messages.append({
@@ -160,5 +191,5 @@ if prompt := st.chat_input("請輸入您關於 PDF 或檔案的問題..."):
             })
 
         except Exception as e:
-            status_box.update(label="執行失敗", state="error", expanded=True)
-            st.error(f"發生錯誤: {str(e)}")
+            status_box.update(label=L("backend_error_status"), state="error", expanded=True)
+            st.error(L("connection_failed_msg", error=str(e)))

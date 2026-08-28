@@ -73,6 +73,7 @@ class RAGChatRequest(BaseModel):
     k: int = 3
     enable_web_search: bool = False
     file_paths: Optional[List[str]] = None
+    lang: Optional[str] = "zh"
 
 # --- Dependency: 驗證 JWT Token ---
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict[str, Any]:
